@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Logs - Table View</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body { font-family: monospace; background: #0a0e1a; color: #ccd6f6; }
+
+        .table-wrapper {
+            padding: 2rem;
+            overflow-x: auto;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .table-header h1 { font-size: 1.4rem; color: #64ffda; }
+
+        .record-count {
+            font-size: 0.9rem;
+            color: #8892b0;
+        }
+
+        .filter-bar {
+            display: flex;
+            gap: 0.8rem;
+            margin-bottom: 1.2rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 0.4rem 1rem;
+            border: 1px solid #64ffda;
+            background: transparent;
+            color: #64ffda;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .filter-btn:hover, .filter-btn.active {
+            background: #64ffda;
+            color: #0a0e1a;
+        }
+
+        .search-input {
+            padding: 0.4rem 0.8rem;
+            border: 1px solid #233554;
+            background: #112240;
+            color: #ccd6f6;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            width: 220px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.82rem;
+        }
+
+        thead th {
+            background: #112240;
+            color: #64ffda;
+            padding: 0.7rem 0.9rem;
+            text-align: left;
+            border-bottom: 2px solid #233554;
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        thead th:hover { background: #1d3461; }
+
+        tbody tr {
+            border-bottom: 1px solid #1a2a45;
+            transition: background 0.15s;
+        }
+
+        tbody tr:hover { background: #112240; }
+
+        td {
+            padding: 0.6rem 0.9rem;
+            vertical-align: top;
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        td:hover { white-space: normal; word-break: break-all; }
+
+        .badge {
+            padding: 0.25rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .badge.safe     { background: #0d4a2f; color: #64ffda; }
+        .badge.suspicious { background: #4a3300; color: #ffd700; }
+        .badge.critical { background: #4a0d0d; color: #ff6b6b; }
+        .badge.error    { background: #2d2d2d; color: #aaa; }
+
+        .loading-msg { text-align: center; color: #8892b0; padding: 3rem; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-brand">🛡️ ANOMALY DETECTION</div>
+        <div class="nav-links">
+            <a href="/">Home</a>
+            <a href="/admin-dashboard">Dashboard</a>
+            <a href="/table">Table</a>
+        </div>
+    </nav>
+
+    <div class="table-wrapper">
+        <div class="table-header">
+            <h1>📋 All Attack Logs</h1>
+            <span class="record-count" id="record-count">Loading...</span>
+        </div>
+
+        <div class="filter-bar">
+            <button class="filter-btn active" onclick="filterTable('ALL')">All</button>
+            <button class="filter-btn" onclick="filterTable('SAFE')">✓ Safe</button>
+            <button class="filter-btn" onclick="filterTable('SUSPICIOUS')">⚠ Suspicious</button>
+            <button class="filter-btn" onclick="filterTable('CRITICAL THREAT')">✗ Critical</button>
+            <input class="search-input" id="search-input" type="text" placeholder="Search anything..." oninput="applySearch()">
+        </div>
+
+        <table id="logs-table">
+            <thead>
+                <tr>
+                    <th onclick="sortTable(0)">#</th>
+                    <th onclick="sortTable(1)">Timestamp</th>
+                    <th onclick="sortTable(2)">IP Address</th>
+                    <th onclick="sortTable(3)">Method</th>
+                    <th onclick="sortTable(4)">Path</th>
+                    <th onclick="sortTable(5)">Query Params</th>
+                    <th onclick="sortTable(6)">User Agent</th>
+                    <th onclick="sortTable(7)">Status</th>
+                    <th onclick="sortTable(8)">ML Analysis</th>
+                    <th onclick="sortTable(9)">Confidence</th>
+                </tr>
+            </thead>
+            <tbody id="logs-tbody">
+                <tr><td colspan="10" class="loading-msg">Fetching logs...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        let allLogs = [];
+        let currentFilter = 'ALL';
+
+        function getBadgeClass(status) {
+            if (status === 'SAFE') return 'safe';
+            if (status === 'SUSPICIOUS') return 'suspicious';
+            if (status === 'CRITICAL THREAT') return 'critical';
+            return 'error';
+        }
+
+        function renderRows(logs) {
+            const tbody = document.getElementById('logs-tbody');
+            if (logs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="loading-msg">No records found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = logs.map(log => `
+                <tr>
+                    <td>${log.id}</td>
+                    <td>${log.timestamp}</td>
+                    <td>${log.ip_address}</td>
+                    <td><strong>${log.method}</strong></td>
+                    <td title="${log.path}">${log.path}</td>
+                    <td title="${log.query_params}">${log.query_params}</td>
+                    <td title="${log.user_agent}">${log.user_agent}</td>
+                    <td><span class="badge ${getBadgeClass(log.threat_status)}">${log.threat_status}</span></td>
+                    <td title="${log.ml_analysis}">${log.ml_analysis}</td>
+                    <td>${log.confidence}</td>
+                </tr>
+            `).join('');
+        }
+
+        function filterTable(status) {
+            currentFilter = status;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            applySearch();
+        }
+
+        function applySearch() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            const filtered = allLogs.filter(log => {
+                const matchFilter = currentFilter === 'ALL' || log.threat_status === currentFilter;
+                const matchSearch = Object.values(log).some(v => String(v).toLowerCase().includes(query));
+                return matchFilter && matchSearch;
+            });
+            document.getElementById('record-count').textContent = `Showing ${filtered.length} of ${allLogs.length} records`;
+            renderRows(filtered);
+        }
+
+        function sortTable(colIndex) {
+            const keys = ['id','timestamp','ip_address','method','path','query_params','user_agent','threat_status','ml_analysis','confidence'];
+            const key = keys[colIndex];
+            allLogs.sort((a, b) => String(a[key]).localeCompare(String(b[key])));
+            applySearch();
+        }
+
+        fetch('/get-all-logs')
+            .then(res => res.json())
+            .then(data => {
+                allLogs = data;
+                document.getElementById('record-count').textContent = `${data.length} total records`;
+                renderRows(data);
+            })
+            .catch(err => {
+                document.getElementById('logs-tbody').innerHTML =
+                    `<tr><td colspan="10" class="loading-msg" style="color:#ff6b6b;">Error loading logs: ${err}</td></tr>`;
+            });
+    </script>
+</body>
+</html>

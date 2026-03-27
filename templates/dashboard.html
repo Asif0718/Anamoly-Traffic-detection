@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Random Forest ML</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">🛡️ ANOMALY DETECTION</div>
+        <div class="nav-links">
+            <a href="/">Home</a>
+            <a href="/admin-dashboard">Dashboard</a>
+            <a href="/table">Table</a>
+            <a href="/attacker-perform">Perform Attack</a>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <div class="glass-panel dashboard-header" style="padding: 1.5rem;">
+            <h1> Random Forest Detection Dashboard</h1>
+            <p style="color: #8892b0; margin-top: 5px; font-size: 0.95rem;">Real-time network traffic analysis powered by Machine Learning</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card glass-panel total">
+                <h3 id="total-count">0</h3>
+                <p>Total Requests</p>
+            </div>
+            <div class="stat-card glass-panel safe">
+                <h3 id="safe-count">0</h3>
+                <p>✓ Safe Traffic</p>
+            </div>
+            <div class="stat-card glass-panel suspicious">
+                <h3 id="suspicious-count">0</h3>
+                <p>⚠ Suspicious</p>
+            </div>
+            <div class="stat-card glass-panel critical">
+                <h3 id="critical-count">0</h3>
+                <p>✗ Critical Threats</p>
+            </div>
+        </div>
+
+        <div class="logs-container glass-panel">
+            <table class="logs-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Timestamp</th>
+                        <th>IP Address</th>
+                        <th>Method</th>
+                        <th>Path</th>
+                        <th>Query Params</th>
+                        <th>Status</th>
+                        <th>ML Analysis</th>
+                        <th>Confidence</th>
+                    </tr>
+                </thead>
+                <tbody id="logs-tbody">
+                    <tr>
+                        <td colspan="9" class="loading">Loading logs...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function fetchLogs() {
+            fetch('/get-logs')
+                .then(response => response.json())
+                .then(data => {
+                    let safeCount = 0;
+                    let suspiciousCount = 0;
+                    let criticalCount = 0;
+
+                    const tbody = document.getElementById('logs-tbody');
+                    tbody.innerHTML = '';
+
+                    data.forEach(log => {
+                        // Count threats
+                        if (log.threat_status === 'SAFE') safeCount++;
+                        else if (log.threat_status === 'SUSPICIOUS') suspiciousCount++;
+                        else if (log.threat_status === 'CRITICAL THREAT') criticalCount++;
+
+                        // Create row
+                        const row = document.createElement('tr');
+                        row.className = 'log-row';
+
+                        const statusClass = log.threat_status === 'SAFE' ? 'safe' : 
+                                          log.threat_status === 'SUSPICIOUS' ? 'suspicious' : 'critical';
+
+                        row.innerHTML = `
+                            <td>${log.id}</td>
+                            <td>${log.timestamp}</td>
+                            <td>${log.ip_address}</td>
+                            <td><strong>${log.method}</strong></td>
+                            <td style="font-family: monospace; font-size: 0.85rem;">${log.path}</td>
+                            <td><span class="query-params">${log.query_params}</span></td>
+                            <td><span class="status-badge ${statusClass}">${log.threat_status}</span></td>
+                            <td class="ai-analysis">${log.ml_analysis}</td>
+                            <td>${log.confidence}</td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+
+                    // Update stats
+                    document.getElementById('total-count').textContent = data.length;
+                    document.getElementById('safe-count').textContent = safeCount;
+                    document.getElementById('suspicious-count').textContent = suspiciousCount;
+                    document.getElementById('critical-count').textContent = criticalCount;
+                })
+                .catch(error => {
+                    console.error('Error fetching logs:', error);
+                });
+        }
+
+        // Fetch logs every 5 seconds
+        fetchLogs();
+        setInterval(fetchLogs, 5000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "model": "RandomForest",
+  "accuracy": 0.7715578424414479,
+  "roc_auc": 0.9147268993735043,
+  "n_estimators": 100,
+  "max_depth": 20
+}
